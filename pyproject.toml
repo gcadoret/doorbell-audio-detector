@@ -1,0 +1,23 @@
+[project]
+name = "doorbell-audio-detector"
+version = "0.2.0"
+description = "Detects a doorbell chime frequency and sends Pushover notifications."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.26",
+  "opencv-python-headless>=4.10",
+  "python-dotenv>=1.0",
+  "requests>=2.32",
+  "sounddevice>=0.4.7",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project.scripts]
+doorbell-listen = "doorbell_audio_detector.main:main"
+
+[tool.setuptools.packages.find]
+include = ["doorbell_audio_detector*"]
