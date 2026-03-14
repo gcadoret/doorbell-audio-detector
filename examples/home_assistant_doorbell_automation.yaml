@@ -1,0 +1,25 @@
+alias: Doorbell - Ring Detection
+description: >-
+  Triggers a notification with a Frigate snapshot when the doorbell detector
+  identifies the ring
+triggers:
+  - topic: home/doorbell/ring
+    trigger: mqtt
+actions:
+  - target:
+      entity_id: camera.entree
+    data:
+      filename: /media/doorbell/latest.jpg
+    action: camera.snapshot
+  - delay: "00:00:02"
+  - data:
+      title: Doorbell Ring
+      message: |
+        A visitor just rang the doorbell!
+      data:
+        image: /media/local/doorbell/latest.jpg
+        clickAction: /lovelace/default_view
+        ttl: 0
+        priority: high
+    action: notify.mobile_app_s24
+mode: single

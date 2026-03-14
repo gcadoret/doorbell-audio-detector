@@ -1,14 +1,13 @@
 [project]
 name = "doorbell-audio-detector"
 version = "0.2.0"
-description = "Detects a doorbell chime frequency and sends Pushover notifications."
+description = "Detects a doorbell chime frequency and publishes MQTT notifications."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
   "numpy>=1.26",
-  "opencv-python-headless>=4.10",
+  "paho-mqtt>=2.1",
   "python-dotenv>=1.0",
-  "requests>=2.32",
   "sounddevice>=0.4.7",
 ]
 

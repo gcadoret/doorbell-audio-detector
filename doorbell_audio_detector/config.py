@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -15,14 +14,11 @@ DEFAULT_FREQUENCY_SEQUENCE = ((3766.0,), (80.0, 892.0))
 @dataclass(frozen=True)
 class NotificationSettings:
     enabled: bool
-    pushover_api_token: str | None
-    pushover_user_key: str | None
-    notification_title: str
-    notification_message: str
-    request_timeout_seconds: float
-    rtsp_url: str | None
-    snapshot_dir: Path
-    keep_snapshot: bool
+    mqtt_host: str
+    mqtt_port: int
+    mqtt_username: str | None
+    mqtt_password: str | None
+    mqtt_topic: str
 
 
 @dataclass(frozen=True)
@@ -46,17 +42,11 @@ def load_settings(env_file: str | os.PathLike[str] | None = None) -> AppSettings
     )
     notifier = NotificationSettings(
         enabled=_env_bool("DOORBELL_NOTIFIER_ENABLED", True),
-        pushover_api_token=os.getenv("PUSHOVER_API_TOKEN") or None,
-        pushover_user_key=os.getenv("PUSHOVER_USER_KEY") or None,
-        notification_title=os.getenv("DOORBELL_NOTIFICATION_TITLE", "Appel portier"),
-        notification_message=os.getenv(
-            "DOORBELL_NOTIFICATION_MESSAGE",
-            "Un visiteur vient de sonner au portier !",
-        ),
-        request_timeout_seconds=_env_float("DOORBELL_REQUEST_TIMEOUT_SECONDS", 10.0),
-        rtsp_url=os.getenv("DOORBELL_RTSP_URL") or None,
-        snapshot_dir=Path(os.getenv("DOORBELL_SNAPSHOT_DIR", "data/snapshots")),
-        keep_snapshot=_env_bool("DOORBELL_KEEP_SNAPSHOT", False),
+        mqtt_host=os.getenv("MQTT_HOST", "10.0.0.22"),
+        mqtt_port=_env_int("MQTT_PORT", 1883),
+        mqtt_username=os.getenv("MQTT_USERNAME") or None,
+        mqtt_password=os.getenv("MQTT_PASSWORD") or None,
+        mqtt_topic=os.getenv("MQTT_TOPIC", "home/doorbell/ring"),
     )
     return AppSettings(
         detector=detector,

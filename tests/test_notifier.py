@@ -1,78 +1,116 @@
-import tempfile
+import json
 import unittest
-from pathlib import Path
+from datetime import datetime, timezone
 
 from doorbell_audio_detector.config import NotificationSettings
-from doorbell_audio_detector.notifier import DoorbellNotifier, PushoverNotifier
+from doorbell_audio_detector.notifier import DoorbellNotifier, notify_home_assistant
 
 
-class DummyResponse:
-    def raise_for_status(self) -> None:
-        return None
+class FakeMessageInfo:
+    def __init__(self, rc: int = 0) -> None:
+        self.rc = rc
+        self.waited = False
+
+    def wait_for_publish(self) -> None:
+        self.waited = True
 
 
-class RecordingSession:
-    def __init__(self) -> None:
-        self.calls = []
+class RecordingMqttClient:
+    def __init__(self, *, should_fail_connect: bool = False, publish_rc: int = 0) -> None:
+        self.should_fail_connect = should_fail_connect
+        self.publish_rc = publish_rc
+        self.username = None
+        self.password = None
+        self.connected_to = None
+        self.loop_started = False
+        self.published = []
+        self.disconnected = False
+        self.message_info = FakeMessageInfo(rc=publish_rc)
 
-    def post(self, url, data=None, files=None, timeout=None):  # noqa: ANN001
-        self.calls.append(
-            {
-                "url": url,
-                "data": data,
-                "files": files,
-                "timeout": timeout,
-            }
-        )
-        return DummyResponse()
+    def username_pw_set(self, username, password) -> None:  # noqa: ANN001
+        self.username = username
+        self.password = password
 
+    def connect(self, host, port, keepalive=60) -> None:  # noqa: ANN001
+        if self.should_fail_connect:
+            raise OSError("broker unreachable")
+        self.connected_to = (host, port, keepalive)
 
-class StaticSnapshotCapture:
-    def __init__(self, image_path: Path) -> None:
-        self.image_path = image_path
+    def loop_start(self) -> None:
+        self.loop_started = True
 
-    def capture(self) -> Path:
-        return self.image_path
+    def publish(self, topic, payload):  # noqa: ANN001
+        self.published.append((topic, payload))
+        return self.message_info
+
+    def loop_stop(self) -> None:
+        self.loop_started = False
+
+    def disconnect(self) -> None:
+        self.disconnected = True
 
 
 class NotifierTests(unittest.TestCase):
     def build_settings(self, **overrides) -> NotificationSettings:
         base = NotificationSettings(
             enabled=True,
-            pushover_api_token="token",
-            pushover_user_key="user",
-            notification_title="Appel portier",
-            notification_message="Quelqu'un sonne",
-            request_timeout_seconds=5.0,
-            rtsp_url=None,
-            snapshot_dir=Path("data/snapshots"),
-            keep_snapshot=False,
+            mqtt_host="10.0.0.22",
+            mqtt_port=1883,
+            mqtt_username="ha-user",
+            mqtt_password="ha-pass",
+            mqtt_topic="home/doorbell/ring",
         )
         return NotificationSettings(**{**base.__dict__, **overrides})
 
-    def test_pushover_notifier_skips_when_credentials_are_missing(self) -> None:
-        session = RecordingSession()
-        settings = self.build_settings(pushover_api_token=None)
+    def test_notify_home_assistant_publishes_expected_payload(self) -> None:
+        client = RecordingMqttClient()
+        detected_at = datetime(2026, 3, 14, 12, 30, 0, tzinfo=timezone.utc)
 
-        PushoverNotifier(settings, session=session).send(message="hello", title="title")
+        result = notify_home_assistant(
+            self.build_settings(),
+            client_factory=lambda: client,
+            detected_at=detected_at,
+        )
 
-        self.assertEqual(session.calls, [])
+        self.assertTrue(result)
+        self.assertEqual(client.connected_to, ("10.0.0.22", 1883, 60))
+        self.assertEqual(client.username, "ha-user")
+        self.assertEqual(client.password, "ha-pass")
+        self.assertTrue(client.disconnected)
+        self.assertEqual(len(client.published), 1)
+        topic, payload = client.published[0]
+        self.assertEqual(topic, "home/doorbell/ring")
+        self.assertEqual(
+            json.loads(payload),
+            {
+                "source": "doorbell-audio-detector",
+                "detected_at": "2026-03-14T12:30:00+00:00",
+            },
+        )
 
-    def test_doorbell_notifier_sends_attachment_and_cleans_snapshot(self) -> None:
-        session = RecordingSession()
-        with tempfile.TemporaryDirectory() as directory:
-            image_path = Path(directory) / "frame.jpg"
-            image_path.write_bytes(b"fake-jpeg")
-            notifier = DoorbellNotifier(
-                self.build_settings(),
-                session=session,
-                snapshot_capture=StaticSnapshotCapture(image_path),
-            )
+    def test_notify_home_assistant_handles_unreachable_broker(self) -> None:
+        client = RecordingMqttClient(should_fail_connect=True)
 
-            result = notifier.notify()
+        result = notify_home_assistant(self.build_settings(), client_factory=lambda: client)
 
-        self.assertIsNone(result)
-        self.assertEqual(len(session.calls), 1)
-        self.assertEqual(session.calls[0]["data"]["token"], "token")
-        self.assertIn("attachment", session.calls[0]["files"])
-        self.assertFalse(image_path.exists())
+        self.assertFalse(result)
+
+    def test_notify_home_assistant_skips_when_credentials_are_missing(self) -> None:
+        client = RecordingMqttClient()
+
+        result = notify_home_assistant(
+            self.build_settings(mqtt_username=None),
+            client_factory=lambda: client,
+        )
+
+        self.assertFalse(result)
+        self.assertEqual(client.published, [])
+
+    def test_doorbell_notifier_delegates_to_mqtt_notification(self) -> None:
+        client = RecordingMqttClient()
+        notifier = DoorbellNotifier(self.build_settings(), client_factory=lambda: client)
+
+        result = notifier.notify()
+
+        self.assertTrue(result)
+        self.assertEqual(len(client.published), 1)

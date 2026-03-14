@@ -21,11 +21,11 @@ class ConfigTests(unittest.TestCase):
             "DOORBELL_FREQUENCY_SEQUENCE": "1000|1010;800",
             "DOORBELL_COOLDOWN_SECONDS": "3",
             "DOORBELL_INPUT_DEVICE": "USB Mic",
-            "PUSHOVER_API_TOKEN": "token",
-            "PUSHOVER_USER_KEY": "user",
-            "DOORBELL_RTSP_URL": "rtsp://camera",
-            "DOORBELL_SNAPSHOT_DIR": "tmp/snaps",
-            "DOORBELL_KEEP_SNAPSHOT": "true",
+            "MQTT_HOST": "10.0.0.22",
+            "MQTT_PORT": "1883",
+            "MQTT_USERNAME": "ha-user",
+            "MQTT_PASSWORD": "ha-pass",
+            "MQTT_TOPIC": "home/doorbell/ring",
             "DOORBELL_LOG_LEVEL": "debug",
         }
 
@@ -36,7 +36,9 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(settings.detector.chunk_size, 4096)
         self.assertEqual(settings.detector.sequence, ((1000.0, 1010.0), (800.0,)))
         self.assertEqual(settings.detector.input_device, "USB Mic")
-        self.assertEqual(settings.notifier.pushover_api_token, "token")
-        self.assertEqual(settings.notifier.snapshot_dir.as_posix(), "tmp/snaps")
-        self.assertTrue(settings.notifier.keep_snapshot)
+        self.assertEqual(settings.notifier.mqtt_host, "10.0.0.22")
+        self.assertEqual(settings.notifier.mqtt_port, 1883)
+        self.assertEqual(settings.notifier.mqtt_username, "ha-user")
+        self.assertEqual(settings.notifier.mqtt_password, "ha-pass")
+        self.assertEqual(settings.notifier.mqtt_topic, "home/doorbell/ring")
         self.assertEqual(settings.log_level, "DEBUG")
