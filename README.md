@@ -4,6 +4,12 @@ Small Python project that detects a frequency sequence from microphone input, th
 
 It works with [Pushover](https://pushover.net/), so notifications can be received directly on Android and iOS devices.
 
+## Home Assistant Version
+
+A dedicated Home Assistant version is also available here:
+
+[https://github.com/gcadoret/doorbell-audio-detector/tree/home-assistant-mqtt-frigate](https://github.com/gcadoret/doorbell-audio-detector/tree/home-assistant-mqtt-frigate)
+
 ## Features
 
 - Detects a configurable frequency sequence from microphone input.
